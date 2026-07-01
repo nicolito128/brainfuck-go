@@ -153,10 +153,33 @@ func (m *Machine) Dec() {
 }
 
 func (m *Machine) Read() error {
-	b, err := m.rw.ReadByte()
+	reader := m.rw.Reader
+
+	for reader.Buffered() > 0 {
+		b, err := reader.ReadByte()
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			return err
+		}
+		if b == '\n' || b == '\r' {
+			continue
+		}
+
+		m.state[m.ptr] = b
+		return nil
+	}
+
+	b, err := reader.ReadByte()
 	if err != nil {
+		if errors.Is(err, io.EOF) {
+			m.state[m.ptr] = 0
+			return nil
+		}
 		return err
 	}
+
 	m.state[m.ptr] = b
 	return nil
 }
